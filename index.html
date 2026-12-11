@@ -63,7 +63,8 @@ let db=JSON.parse(localStorage.getItem("myTrainingDB")||'{"sessions":[],"weights
 let currentExercises=[];
 function persist(){localStorage.setItem("myTrainingDB",JSON.stringify(db))}
 function showTab(id){document.querySelectorAll("main section").forEach(x=>x.classList.add("hidden"));document.getElementById(id).classList.remove("hidden");document.querySelectorAll(".tabbar button").forEach(x=>x.classList.toggle("active",x.dataset.tab===id));document.getElementById("pageTitle").textContent={home:"ホーム",workout:"トレーニング記録",history:"履歴",analysis:"分析",settings:"設定"}[id];refresh();if(id==="workout"&&!currentExercises.length)renderExercises()}
-function startWorkout(){document.getElementById("split").value=order[db.next%order.length];document.getElementById("workDate").value=new Date().toISOString().slice(0,10);renderExercises();showTab("workout")}
+function getNextSplit(){const latest=db.sessions&&db.sessions.length?db.sessions[0]:null;if(latest){const normalize=v=>String(v||"").replace(/[\s　]/g,"").replace(/①/g,"1").replace(/②/g,"2").toUpperCase();const latestKey=normalize(latest.split);const index=order.findIndex(x=>normalize(x)===latestKey);if(index>=0)return order[(index+1)%order.length]}return order[db.next%order.length]}
+function startWorkout(){document.getElementById("split").value=getNextSplit();document.getElementById("workDate").value=new Date().toISOString().slice(0,10);renderExercises();showTab("workout")}
 function isBodyweightExercise(name){return /懸垂|リバースプッシュアップ|プッシュアップ/.test(name)}
 function findPreviousExercise(name){
  const aliases={
@@ -162,7 +163,7 @@ function saveWorkout(){
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function refresh(){
  document.getElementById("weightStat").textContent=Number(db.profile.weight).toFixed(1);document.getElementById("countStat").textContent=db.sessions.length;document.getElementById("anaWeight").textContent=Number(db.profile.weight).toFixed(1);document.getElementById("anaCount").textContent=db.sessions.length;document.getElementById("anaSets").textContent=db.sessions.reduce((a,s)=>a+(s.exercises||[]).reduce((b,e)=>b+(e.sets||[]).length,0),0);document.getElementById("profileWeight").value=db.profile.weight;document.getElementById("goalWeight").value=db.profile.goal;
- const next=order[db.next%order.length];document.getElementById("nextName").textContent=next;document.getElementById("nextDesc").textContent="過去の実績から次回目標と種目の変化候補を提案";
+ const next=getNextSplit();document.getElementById("nextName").textContent=next;document.getElementById("nextDesc").textContent="直近のトレーニング記録を基準に、次のPPLメニューと目標を提案";
  const rec=document.getElementById("recommendation");const last=db.sessions.find(s=>s.split===next);
  if(last){
   const lines=(last.exercises||[]).map(e=>{const t=e.nextTarget||makeNextTarget(e);if(!t?.sets?.length)return '';const x=t.sets[t.sets.length-1];const value=x.bodyweight?`自重 × ${x.reps}回`:`${x.weight}kg × ${x.reps}回`;return `<div class="coachline"><b>${esc(e.name)}</b><div class="muted">次回目標：${value} — ${esc(t.note||'')}</div></div>`}).filter(Boolean).join('');
